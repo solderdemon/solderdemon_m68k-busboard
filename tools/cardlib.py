@@ -161,6 +161,7 @@ class Design:
                f'(title_block (title {q(self.title)}) (date {q(self.date)}) (rev {q(self.rev)}) (company "SolderDemon")) (lib_symbols ' + ''.join(dump(s) for s in self.symbols.values()) + ')'
                + ''.join(els) + '(sheet_instances (path "/" (page "1"))))')
         (out / f'{self.name}.kicad_sch').write_text(sch, encoding='utf-8')
+        _tidy_schematic(out / f'{self.name}.kicad_sch')
         # The KiCad project holds the authoritative DRC rules and net classes.
         project = out / f'{self.name}.kicad_pro'
         if not project.exists():
@@ -177,3 +178,13 @@ class Design:
             w = csv.writer(f); w.writerow(['Reference', 'Value', 'Footprint'])
             w.writerows((p['ref'], p['value'], p['fp']) for p in self.parts if not p['ref'].startswith('#'))
         return len(self.parts), len(self.netlist())
+
+
+def _tidy_schematic(path):
+    """Lay the sheet out for people with the shared tools/schematic/tidy.py (connectivity is unchanged)."""
+    import importlib.util
+    tool = Path(__file__).resolve().parents[2] / 'tools' / 'schematic' / 'tidy.py'
+    spec = importlib.util.spec_from_file_location('solderdemon_sch_tidy', tool)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.tidy(str(path))
